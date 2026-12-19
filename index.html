@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resta Um — Pendrives</title>
+<style>
+:root{
+  --bg:#070b16; --panel:#0e1527; --panel2:#141d35; --line:#26334f;
+  --txt:#dfe8ff; --dim:#8794b6; --acc:#3ef0c8; --acc2:#ffb84a; --bad:#ff5d73;
+  --cell:clamp(40px, calc((100vw - 76px) / 7.4), 72px);
+  font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color:var(--txt);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #13224a55, transparent 70%),
+    linear-gradient(rgba(62,240,200,.035) 1px, transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg, rgba(62,240,200,.035) 1px, transparent 1px) 0 0/32px 32px,
+    var(--bg);
+  min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+}
+button,select{font:inherit;color:inherit}
+button{touch-action:manipulation}
+.app{max-width:960px;margin:0 auto;padding:18px 14px 40px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:0;font-size:clamp(22px,4.5vw,32px);letter-spacing:.08em;font-weight:800}
+h1 span{color:var(--acc);animation:blink 1.1s steps(2) infinite}
+.sub{margin:0;color:var(--dim);font-size:13px}
+@keyframes blink{50%{opacity:0}}
+
+.stage{display:flex;gap:22px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+
+/* ---------- hub USB ---------- */
+.hub{
+  position:relative;padding:34px 22px 22px;border-radius:22px;
+  background:linear-gradient(160deg,#1a2543,#0d1426 60%);
+  border:2px solid var(--line);
+  box-shadow:0 24px 50px -20px #000, inset 0 1px 0 #ffffff14;
+}
+.hub::before,.hub::after{ /* parafusos */
+  content:"";position:absolute;top:10px;width:10px;height:10px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#8fa0c4,#2b3855);box-shadow:0 1px 2px #000;
+}
+.hub::before{left:14px}.hub::after{right:14px}
+.hub-label{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  font-size:10px;letter-spacing:.22em;color:var(--dim);display:flex;gap:8px;align-items:center;white-space:nowrap
+}
+.led{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc);animation:pulseLed 2s ease-in-out infinite}
+@keyframes pulseLed{50%{opacity:.35}}
+#board{
+  position:relative;display:grid;
+  grid-template-columns:repeat(7,var(--cell));
+  grid-template-rows:repeat(7,var(--cell));
+}
+.port{position:relative;border:0;background:none;padding:0;margin:0;cursor:default;border-radius:12px}
+.port::before{
+  content:"";position:absolute;inset:7%;border-radius:11px;
+  background:radial-gradient(circle at 50% 35%,#0b1120,#03060c);
+  border:2px solid #2d3d5d;box-shadow:inset 0 4px 10px #000, 0 1px 0 #ffffff12;
+  transition:border-color .2s, box-shadow .2s;
+}
+.port::after{ /* fenda metálica */
+  content:"";position:absolute;left:30%;right:30%;top:42%;height:16%;border-radius:3px;
+  background:linear-gradient(#1b2640,#0a0f1d);border:1px solid #33456b;
+}
+.port.target{cursor:pointer}
+.port.target::before{
+  border-color:var(--acc);
+  box-shadow:inset 0 4px 10px #000,0 0 0 3px #3ef0c833,0 0 18px #3ef0c8aa;
+  animation:pulse 1s ease-in-out infinite;
+}
+.port.target::after{border-color:var(--acc);background:#3ef0c833}
+.port.hint-to::before{border-color:var(--acc2);box-shadow:inset 0 4px 10px #000,0 0 0 3px #ffb84a40,0 0 20px #ffb84acc;animation:pulse .7s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.5)}}
+.port:focus-visible,.peg:focus-visible{outline:2px dashed var(--acc);outline-offset:2px}
+
+.peg{
+  position:absolute;z-index:2;left:calc(var(--c)*var(--cell));top:calc(var(--r)*var(--cell));
+  width:var(--cell);height:var(--cell);border:0;background:none;padding:0;cursor:pointer;
+  transition:left .3s cubic-bezier(.3,.7,.3,1),top .3s cubic-bezier(.3,.7,.3,1),opacity .25s,visibility 0s;
+}
+.lift{position:absolute;inset:0;display:block;transition:transform .18s, filter .18s}
+.pen{
+  position:absolute;left:50%;top:50%;width:calc(var(--cell)*.6);height:calc(var(--cell)*.95);
+  transform:translate(-50%,-55%);color:var(--pc);filter:drop-shadow(0 4px 3px #000a);overflow:visible
+}
+.peg:hover .lift{transform:translateY(-3px)}
+.peg.selected .lift{transform:translateY(-8px) scale(1.1);filter:drop-shadow(0 0 9px var(--acc))}
+.peg.hint-from .lift{filter:drop-shadow(0 0 10px var(--acc2));animation:bob .6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.peg.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+.peg.gone .lift{transform:scale(.25) rotate(50deg)}
+.peg.shake .lift{animation:shake .35s}
+@keyframes shake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.spark{
+  position:absolute;z-index:3;pointer-events:none;width:6px;height:6px;border-radius:2px;
+  left:calc((var(--c) + .5)*var(--cell) - 3px);top:calc((var(--r) + .5)*var(--cell) - 3px);
+}
+
+/* ---------- lateral ---------- */
+.side{flex:1 1 300px;max-width:380px;min-width:280px;display:flex;flex-direction:column;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--acc)}
+.stat small{font-size:10px;color:var(--dim);letter-spacing:.05em}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 8px;cursor:pointer;
+  transition:transform .1s, border-color .15s, background .15s;
+}
+.btn:hover:not(:disabled){border-color:var(--acc);background:#18264a}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.primary{background:var(--acc);color:#04110d;border-color:var(--acc);font-weight:700}
+.btn.primary:hover:not(:disabled){background:#7bffe0}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn kbd{font-size:10px;opacity:.6;margin-left:4px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+.msg{min-height:58px;background:#0a1020;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45}
+.msg.err{border-left-color:var(--bad);color:#ffc2cb}
+.msg.ok{border-left-color:var(--acc2)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts .btn{flex:1 1 auto;padding:8px 10px;font-size:13px}
+.opts .btn[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+select.btn{appearance:none;padding-right:10px}
+.logbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:210px;overflow:auto}
+.logbox h2{position:sticky;top:0;margin:0;padding:8px 12px;font-size:11px;letter-spacing:.15em;color:var(--dim);background:var(--panel);border-bottom:1px solid var(--line);z-index:1}
+#log{list-style:none;margin:0;padding:4px}
+#log button{width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px;font-size:13px;cursor:pointer;color:var(--txt)}
+#log button:hover{background:#1a2748}
+#log button.cur{background:#3ef0c822;color:var(--acc);font-weight:700}
+#log button.future{color:var(--dim);text-decoration:line-through;text-decoration-color:#ffffff30}
+
+/* ---------- sobreposições ---------- */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#04070dcc;backdrop-filter:blur(5px);padding:16px}
+.overlay.hidden{display:none}
+.card{max-width:440px;width:100%;background:linear-gradient(160deg,#17234a,#0c1326);border:2px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 30px 80px #000}
+.card h2{margin:0 0 6px;font-size:24px;letter-spacing:.06em}
+.card h2 em{color:var(--acc);font-style:normal}
+.card p,.card li{font-size:14px;line-height:1.55;color:#c3cde8}
+.card ul{padding-left:18px;margin:10px 0 16px}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.card .row .btn{flex:1 1 auto}
+.big{font-size:44px;font-weight:800;color:var(--acc);line-height:1;margin:4px 0}
+.rank{color:var(--acc2);font-weight:700}
+.newbest{display:inline-block;background:var(--acc2);color:#1b1100;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;margin-left:6px}
+
+@media (max-width:720px){
+  .hub{padding:30px 12px 14px}
+  .side{max-width:none;width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- símbolo do pendrive -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pen" viewBox="0 0 48 76">
+    <rect x="13" y="46" width="22" height="29" rx="2" fill="#cfd7e3"/>
+    <rect x="13" y="46" width="22" height="29" rx="2" fill="none" stroke="#6a778c" stroke-width="1.5"/>
+    <rect x="17" y="63" width="5" height="8" rx="1" fill="#27303f"/>
+    <rect x="26" y="63" width="5" height="8" rx="1" fill="#27303f"/>
+    <rect x="15" y="49" width="18" height="3" fill="#fff" opacity=".55"/>
+    <rect x="6" y="3" width="36" height="48" rx="9" fill="currentColor"/>
+    <rect x="6" y="3" width="36" height="48" rx="9" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="1.5"/>
+    <path d="M11 9Q11 6 14 6H19V47H14Q11 47 11 44Z" fill="#fff" opacity=".2"/>
+    <rect x="6" y="43" width="36" height="8" rx="4" fill="#000" opacity=".22"/>
+    <rect x="15" y="22" width="18" height="14" rx="2.5" fill="#fff" opacity=".78"/>
+    <text x="24" y="32.5" text-anchor="middle" font-size="8" font-family="monospace" font-weight="800" fill="#101828">USB</text>
+    <circle cx="24" cy="12" r="3.2" fill="#fff" opacity=".95"/>
+    <circle cx="24" cy="12" r="1.5" fill="currentColor" opacity=".55"/>
+  </symbol>
+</svg>
+
+<div id="intro" class="overlay">
+  <div class="card">
+    <h2>RESTA<em>_</em>UM</h2>
+    <p>O solitário de pendrives: esvazie o hub USB.</p>
+    <ul>
+      <li>Toque num pendrive e depois numa porta destacada: ele <b>salta sobre outro</b> (na horizontal ou vertical) até uma porta vazia.</li>
+      <li>O pendrive pulado é <b>ejetado</b> do hub.</li>
+      <li>Meta: sobrar <b>um só</b>, de preferência na porta central.</li>
+      <li>Errou? <b>Desfazer</b> e <b>refazer</b> ilimitados (Z / Y), e o histórico permite voltar a qualquer jogada.</li>
+    </ul>
+    <div class="row"><button id="startBtn" class="btn primary" type="button">▶ Conectar e jogar</button></div>
+  </div>
+</div>
+
+<main class="app">
+  <header>
+    <h1>RESTA<span>_</span>UM</h1>
+    <p class="sub">Solitário de pendrives · salte, ejete, sobre um.</p>
+  </header>
+
+  <section class="stage">
+    <div class="hub">
+      <div class="hub-label"><i class="led"></i><span id="hubLabel">HUB USB · 33 PORTAS</span></div>
+      <div id="board" role="group" aria-label="Tabuleiro"></div>
+    </div>
+
+    <aside class="side">
+      <div class="stats">
+        <div class="stat"><b id="stLeft">32</b><small>PENDRIVES</small></div>
+        <div class="stat"><b id="stMoves">0</b><small>JOGADAS</small></div>
+        <div class="stat"><b id="stBest">—</b><small>MELHOR</small></div>
+        <div class="stat"><b id="stUndo">0</b><small>DESFEITAS</small></div>
+      </div>
+
+      <div class="controls">
+        <button id="undoBtn" class="btn" type="button">↶ Desfazer <kbd>Z</kbd></button>
+        <button id="redoBtn" class="btn" type="button">↷ Refazer <kbd>Y</kbd></button>
+        <button id="hintBtn" class="btn" type="button">💡 Dica <kbd>H</kbd></button>
+        <button id="resetBtn" class="btn" type="button">⟲ Reiniciar <kbd>R</kbd></button>
+      </div>
+
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+      <div class="opts">
+        <select id="boardSel" class="btn" aria-label="Tipo de tabuleiro">
+          <option value="english">Cruz clássica (33)</option>
+          <option value="european">Cruz europeia (37)</option>
+        </select>
+        <button id="sfxBtn" class="btn" type="button" aria-pressed="true">🔊 Sons</button>
+        <button id="musBtn" class="btn" type="button" aria-pressed="true">🎵 Música</button>
+      </div>
+
+      <div class="logbox" id="logbox">
+        <h2>HISTÓRICO · clique para voltar</h2>
+        <ol id="log"></ol>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<div id="end" class="overlay hidden">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <h2 id="endTitle">Fim de jogo</h2>
+    <div class="big" id="endLeft">1</div>
+    <p id="endText"></p>
+    <div class="row">
+      <button id="endAgain" class="btn primary" type="button">Jogar de novo</button>
+      <button id="endUndo" class="btn" type="button">↶ Desfazer jogada</button>
+      <button id="endClose" class="btn" type="button">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<noscript>Este jogo precisa de JavaScript.</noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   Constantes e utilidades
+   ===================================================================== */
+const N = 7, INVALID = -1, EMPTY = -2;      // valores >= 0 são ids de pendrives
+const DIRS = [[-1,0],[1,0],[0,-1],[0,1]];
+const BOARDS = {
+  english:  { label:'HUB USB · 33 PORTAS', has:(r,c) => Math.abs(r-3) <= 1 || Math.abs(c-3) <= 1 },
+  european: { label:'HUB USB · 37 PORTAS', has:(r,c) => Math.abs(r-3) + Math.abs(c-3) <= 4 }
+};
+const COLORS = ['#27d3ff','#ff5fa8','#ffb84a','#7dff6b','#a98bff','#ff7a4d'];
+const $ = s => document.querySelector(s);
+const cellName = (r,c) => String.fromCharCode(65+c) + (r+1);
+const inb = (r,c) => r >= 0 && r < N && c >= 0 && c < N;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+};
+
+const boardEl=$('#board'), msgEl=$('#msg'), logEl=$('#log'), logBox=$('#logbox');
+const undoBtn=$('#undoBtn'), redoBtn=$('#redoBtn'), hintBtn=$('#hintBtn'), resetBtn=$('#resetBtn');
+const sfxBtn=$('#sfxBtn'), musBtn=$('#musBtn'), boardSel=$('#boardSel');
+const endEl=$('#end'), introEl=$('#intro');
+
+/* =====================================================================
+   Áudio (tudo sintetizado com WebAudio, sem arquivos)
+   ===================================================================== */
+const Snd = (() => {
+  let ctx=null, sfxBus, musBus, noiseBuf, timer=null, nextT=0, step=0;
+  const st = { sfx: store.get('restaum.sfx','1')==='1', mus: store.get('restaum.mus','1')==='1' };
+  const BPM = 108, SD = 60/BPM/2;                       // duração de uma colcheia
+  const mtof = m => 440*Math.pow(2,(m-69)/12);
+
+  function init(){
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    const master = ctx.createGain(); master.gain.value = .9;
+    sfxBus = ctx.createGain(); sfxBus.gain.value = .7;
+    musBus = ctx.createGain(); musBus.gain.value = .15;
+    sfxBus.connect(master); musBus.connect(master); master.connect(comp); comp.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    return true;
+  }
+  function resume(){ if (ctx && ctx.state === 'suspended') ctx.resume(); }
+
+  function tone(bus, at, {f, f2, d=.12, type='square', v=.3, a=.004}){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, at);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, at+d);
+    g.gain.setValueAtTime(.0001, at);
+    g.gain.exponentialRampToValueAtTime(v, at+a);
+    g.gain.exponentialRampToValueAtTime(.0001, at+d);
+    o.connect(g); g.connect(bus); o.start(at); o.stop(at+d+.03);
+  }
+  function noise(bus, at, {d=.08, v=.3, type='bandpass', freq=2000, q=1}){
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0001, at+d);
+    s.connect(f); f.connect(g); g.connect(bus); s.start(at, Math.random()*.5); s.stop(at+d+.02);
+  }
+  const can = () => ctx && st.sfx;
+  const now = () => ctx.currentTime;
+
+  const sfx = {
+    select(){ if(!can())return; tone(sfxBus,now(),{f:660,f2:990,d:.09,type:'sine',v:.35}); },
+    deselect(){ if(!can())return; tone(sfxBus,now(),{f:520,f2:340,d:.09,type:'sine',v:.3}); },
+    move(){ if(!can())return; const n=now();
+      tone(sfxBus,n,{f:392,d:.07,type:'triangle',v:.4});
+      tone(sfxBus,n+.07,{f:587,d:.11,type:'triangle',v:.4});
+      noise(sfxBus,n+.2,{d:.04,v:.35,type:'highpass',freq:3000}); },          // "clique" do encaixe
+    capture(){ if(!can())return; const n=now()+.12;
+      noise(sfxBus,n,{d:.14,v:.4,type:'bandpass',freq:1100,q:.8});
+      tone(sfxBus,n,{f:320,f2:80,d:.2,type:'square',v:.16}); },               // "ejetar"
+    invalid(){ if(!can())return; tone(sfxBus,now(),{f:140,f2:85,d:.17,type:'sawtooth',v:.28}); },
+    undo(){ if(!can())return; tone(sfxBus,now(),{f:720,f2:330,d:.16,type:'triangle',v:.4}); },
+    redo(){ if(!can())return; tone(sfxBus,now(),{f:330,f2:720,d:.16,type:'triangle',v:.4}); },
+    hint(){ if(!can())return; const n=now(); [1047,1319,1568].forEach((f,i)=>tone(sfxBus,n+i*.07,{f,d:.14,type:'sine',v:.3})); },
+    tick(){ if(!can())return; tone(sfxBus,now(),{f:900,d:.03,type:'square',v:.1}); },
+    win(){ if(!can())return; const n=now();
+      [523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>{
+        tone(sfxBus,n+i*.13,{f,d:.22,type:'square',v:.22});
+        tone(sfxBus,n+i*.13,{f:f/2,d:.22,type:'triangle',v:.3});
+      }); },
+    lose(){ if(!can())return; const n=now();
+      [392,370,349,294].forEach((f,i)=>tone(sfxBus,n+i*.22,{f,d:.3,type:'sawtooth',v:.16})); }
+  };
+
+  /* Música: chiptune em Lá menor (Am – F – C – G), 8 compassos em loop */
+  const CHORDS = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+  const MEL = [
+    [76,0,0,79,0,81,0,79,  77,0,0,81,0,77,0,76,  76,0,0,72,0,76,0,79,  74,0,0,79,0,74,0,71],
+    [81,0,79,0,76,0,72,0,  77,0,81,0,84,0,81,0,  79,0,76,0,72,0,76,0,  74,0,71,0,74,79,0,0]
+  ];
+  function playStep(s, t){
+    const bar = (s >> 3) & 3, pos = s & 7, sec = s >> 5, ch = CHORDS[bar];
+    if ([1,0,0,1,0,0,1,0][pos]) tone(musBus,t,{f:mtof(ch[0]-12),d:SD*1.6,type:'triangle',v:.55});
+    tone(musBus,t,{f:mtof(ch[[0,1,2,1,2,1,2,1][pos]]+12),d:SD*.85,type:'triangle',v:.17});
+    const m = MEL[sec][bar*8+pos];
+    if (m) tone(musBus,t,{f:mtof(m),d:SD*1.7,type:'square',v:.12});
+    if (pos===0 || pos===4) tone(musBus,t,{f:150,f2:45,d:.18,type:'sine',v:.7});
+    if (pos===2 || pos===6) noise(musBus,t,{d:.1,v:.22,type:'bandpass',freq:1800});
+    if (pos & 1) noise(musBus,t,{d:.03,v:.08,type:'highpass',freq:7000});
+  }
+  function pump(){
+    if (!ctx) return;
+    if (nextT < ctx.currentTime - .1) nextT = ctx.currentTime + .05;   // recupera após aba em segundo plano
+    while (nextT < ctx.currentTime + .25){
+      playStep(step, nextT); nextT += SD; step = (step+1) % 64;
+    }
+  }
+  function startMusic(){
+    if (!ctx || !st.mus || timer) return;
+    nextT = ctx.currentTime + .08; step = 0;
+    timer = setInterval(pump, 40);
+  }
+  function stopMusic(){ clearInterval(timer); timer = null; }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend(); else ctx.resume();
+  });
+
+  return {
+    st, sfx, init, resume, startMusic, stopMusic,
+    setSfx(v){ st.sfx = v; store.set('restaum.sfx', v?'1':'0'); },
+    setMus(v){ st.mus = v; store.set('restaum.mus', v?'1':'0'); v ? startMusic() : stopMusic(); }
+  };
+})();
+
+/* =====================================================================
+   Estado do jogo
+   ===================================================================== */
+let boardKey = store.get('restaum.board','english');
+if (!BOARDS[boardKey]) boardKey = 'english';
+let grid, pegs, portEl, hist, redoStack, selected, finished, undoCount, hintsUsed, resetArm, endTimer, hintTimer;
+
+function movesFor(r, c){
+  const out = [];
+  for (const [dr,dc] of DIRS){
+    const or = r+dr, oc = c+dc, tr = r+2*dr, tc = c+2*dc;
+    if (inb(tr,tc) && grid[or][oc] >= 0 && grid[tr][tc] === EMPTY)
+      out.push({fr:r, fc:c, or, oc, tr, tc});
+  }
+  return out;
+}
+function allMoves(){
+  const out = [];
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) if (grid[r][c] >= 0) out.push(...movesFor(r,c));
+  return out;
+}
+const aliveCount = () => pegs.filter(p => p.alive).length;
+const bestKey = () => 'restaum.best.' + boardKey;
+
+/* =====================================================================
+   Montagem do tabuleiro
+   ===================================================================== */
+function init(){
+  clearTimeout(endTimer); clearTimeout(hintTimer);
+  boardEl.innerHTML = '';
+  grid = Array.from({length:N}, () => Array(N).fill(INVALID));
+  portEl = Array.from({length:N}, () => Array(N).fill(null));
+  pegs = []; hist = []; redoStack = []; selected = null; finished = false;
+  undoCount = 0; hintsUsed = 0; resetArm = false;
+  resetBtn.textContent = '⟲ Reiniciar'; resetBtn.classList.remove('warn');
+  endEl.classList.add('hidden');
+
+  const B = BOARDS[boardKey];
+  $('#hubLabel').textContent = B.label;
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    if (!B.has(r,c)) continue;
+    grid[r][c] = EMPTY;
+    const p = document.createElement('button');
+    p.type = 'button'; p.className = 'port'; p.tabIndex = -1;
+    p.style.gridRow = r+1; p.style.gridColumn = c+1;
+    p.setAttribute('aria-label', 'Porta ' + cellName(r,c));
+    p.addEventListener('click', () => onPort(r,c));
+    boardEl.appendChild(p); portEl[r][c] = p;
+  }
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    if (grid[r][c] !== EMPTY || (r===3 && c===3)) continue;
+    const id = pegs.length;
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'peg';
+    el.style.setProperty('--pc', COLORS[(r*2 + c*3) % COLORS.length]);
+    el.innerHTML = '<span class="lift"><svg class="pen" viewBox="0 0 48 76"><use href="#pen"/></svg></span>';
+    const peg = { id, el, r, c, alive:true };
+    el.addEventListener('click', e => onPeg(id, e));
+    boardEl.appendChild(el);
+    pegs.push(peg); grid[r][c] = id;
+    place(peg, r, c);
+  }
+  refresh();
+  setMsg('Toque num pendrive e depois numa porta destacada para saltar.');
+}
+
+function place(peg, r, c){
+  peg.r = r; peg.c = c;
+  peg.el.style.setProperty('--r', r);
+  peg.el.style.setProperty('--c', c);
+  peg.el.setAttribute('aria-label', 'Pendrive em ' + cellName(r,c));
+}
+
+/* =====================================================================
+   Aplicar / reverter uma jogada (usado por jogar, desfazer e refazer)
+   ===================================================================== */
+function apply(m, dir){
+  if (dir > 0){
+    const pegId = grid[m.fr][m.fc], capId = grid[m.or][m.oc];
+    m.pegId = pegId; m.capId = capId;
+    grid[m.fr][m.fc] = EMPTY; grid[m.or][m.oc] = EMPTY; grid[m.tr][m.tc] = pegId;
+    const peg = pegs[pegId];
+    place(peg, m.tr, m.tc);
+    peg.el.style.zIndex = 10; setTimeout(() => peg.el.style.zIndex = '', 340);
+    if (!reduceMotion) peg.el.querySelector('.lift').animate(
+      [{transform:'translateY(0) scale(1)'},{transform:'translateY(-18px) scale(1.2)',offset:.5},{transform:'translateY(0) scale(1)'}],
+      {duration:300, easing:'ease-in-out'});
+    const cap = pegs[capId];
+    cap.alive = false; cap.el.classList.add('gone'); cap.el.disabled = true;
+    burst(m.or, m.oc, cap.el.style.getPropertyValue('--pc'));
+  } else {
+    grid[m.tr][m.tc] = EMPTY; grid[m.fr][m.fc] = m.pegId; grid[m.or][m.oc] = m.capId;
+    place(pegs[m.pegId], m.fr, m.fc);
+    const cap = pegs[m.capId];
+    cap.alive = true; cap.el.classList.remove('gone'); cap.el.disabled = false;
+  }
+}
+
+function burst(r, c, color){
+  if (reduceMotion) return;
+  for (let i=0;i<10;i++){
+    const s = document.createElement('i'); s.className = 'spark';
+    s.style.setProperty('--r', r); s.style.setProperty('--c', c); s.style.background = color;
+    boardEl.appendChild(s);
+    const a = Math.random()*Math.PI*2, d = 22 + Math.random()*26;
+    s.animate([{transform:'translate(0,0) scale(1)',opacity:1},
+               {transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) scale(.2)`,opacity:0}],
+              {duration:420+Math.random()*200, easing:'ease-out'}).onfinish = () => s.remove();
+  }
+}
+
+/* =====================================================================
+   Ações do jogador
+   ===================================================================== */
+function onPeg(id, e){
+  if (Snd.st.sfx) Snd.resume();
+  const peg = pegs[id]; if (!peg.alive) return;
+  clearHint();
+  if (selected === id){ deselect(); Snd.sfx.deselect(); setMsg('Seleção cancelada.'); return; }
+  const mv = movesFor(peg.r, peg.c);
+  if (!mv.length){
+    deselect();
+    peg.el.classList.remove('shake'); void peg.el.offsetWidth; peg.el.classList.add('shake');
+    Snd.sfx.invalid();
+    setMsg(`O pendrive em ${cellName(peg.r,peg.c)} não pode saltar: precisa de um vizinho em linha reta e uma porta vazia logo depois dele.`, 'err');
+    return;
+  }
+  deselect(true);
+  selected = id; peg.el.classList.add('selected');
+  mv.forEach(m => { const p = portEl[m.tr][m.tc]; p.classList.add('target'); p.tabIndex = 0;
+                    p.setAttribute('aria-label', `Saltar para ${cellName(m.tr,m.tc)}, ejetando ${cellName(m.or,m.oc)}`); });
+  Snd.sfx.select();
+  setMsg(`Pendrive ${cellName(peg.r,peg.c)} selecionado: ${mv.length} salto(s) possível(is).`);
+  if (e && e.detail === 0) portEl[mv[0].tr][mv[0].tc].focus();     // navegação por teclado
+}
+
+function onPort(r, c){
+  if (Snd.st.sfx) Snd.resume();
+  if (selected === null){
+    if (grid[r][c] === EMPTY){ Snd.sfx.invalid(); setMsg('Primeiro selecione um pendrive para mover.', 'err'); }
+    return;
+  }
+  const peg = pegs[selected];
+  const m = movesFor(peg.r, peg.c).find(x => x.tr === r && x.tc === c);
+  if (m){ play(m, document.activeElement === portEl[r][c]); return; }
+  // validação: explica por que o salto é inválido
+  const dr = r - peg.r, dc = c - peg.c;
+  let why;
+  if (grid[r][c] >= 0) why = 'Essa porta já está ocupada: o salto precisa terminar numa porta vazia.';
+  else if (!((Math.abs(dr)===2 && dc===0) || (Math.abs(dc)===2 && dr===0)))
+    why = 'O salto vai exatamente 2 portas, na horizontal ou vertical (nada de diagonais).';
+  else why = 'Não há pendrive entre a origem e o destino para ser pulado.';
+  Snd.sfx.invalid(); setMsg('Movimento inválido. ' + why, 'err');
+}
+
+function play(m, byKeyboard){
+  clearHint(); deselect(true);
+  apply(m, 1);
+  hist.push(m); redoStack.length = 0;
+  Snd.sfx.move(); Snd.sfx.capture();
+  setMsg(`${cellName(m.fr,m.fc)} → ${cellName(m.tr,m.tc)}: pendrive ${cellName(m.or,m.oc)} ejetado.`, 'ok');
+  refresh();
+  if (byKeyboard) pegs[m.pegId].el.focus();
+}
+
+function goTo(k){
+  if (k === hist.length) return;
+  clearHint(); deselect(true);
+  const back = k < hist.length;
+  while (hist.length !== k){
+    if (back){ const m = hist.pop(); apply(m,-1); redoStack.push(m); }
+    else     { const m = redoStack.pop(); apply(m,1); hist.push(m); }
+  }
+  if (back) undoCount++;
+  (back ? Snd.sfx.undo : Snd.sfx.redo)();
+  setMsg(k === 0 ? 'De volta ao início.' : `Posição após a jogada ${k}.`);
+  refresh();
+}
+const undo = () => { if (hist.length) goTo(hist.length - 1); else Snd.sfx.invalid(); };
+const redo = () => { if (redoStack.length) goTo(hist.length + 1); else Snd.sfx.invalid(); };
+
+function deselect(silent){
+  if (selected !== null){ pegs[selected].el.classList.remove('selected'); selected = null; }
+  boardEl.querySelectorAll('.port.target').forEach(p => {
+    p.classList.remove('target'); p.tabIndex = -1;
+  });
+}
+function clearHint(){
+  clearTimeout(hintTimer);
+  boardEl.querySelectorAll('.hint-from,.hint-to').forEach(e => e.classList.remove('hint-from','hint-to'));
+}
+
+/* =====================================================================
+   Dica: busca em profundidade com memória (limitada por tempo)
+   ===================================================================== */
+function solve(limitMs){
+  const g = new Int8Array(N*N); let count = 0, key = 0;
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    const v = grid[r][c], i = r*N+c;
+    g[i] = v === INVALID ? -1 : (v === EMPTY ? 0 : 1);
+    if (v >= 0){ count++; key += 2**i; }
+  }
+  const seen = new Set(), t0 = performance.now(); let timeout = false, nodes = 0, first = null;
+  function dfs(cnt, k, depth){
+    if (cnt === 1) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    if ((++nodes & 255) === 0 && performance.now() - t0 > limitMs) timeout = true;
+    if (timeout) return false;
+    const ms = [];
+    for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+      if (g[r*N+c] !== 1) continue;
+      for (const [dr,dc] of DIRS){
+        const tr = r+2*dr, tc = c+2*dc;
+        if (tr<0||tr>=N||tc<0||tc>=N) continue;
+        if (g[(r+dr)*N+c+dc] === 1 && g[tr*N+tc] === 0) ms.push([r,c,r+dr,c+dc,tr,tc]);
+      }
+    }
+    for (const m of ms){
+      const a = m[0]*N+m[1], o = m[2]*N+m[3], t = m[4]*N+m[5];
+      g[a] = 0; g[o] = 0; g[t] = 1;
+      const ok = dfs(cnt-1, k - 2**a - 2**o + 2**t, depth+1);
+      g[a] = 1; g[o] = 1; g[t] = 0;
+      if (ok){ if (depth === 0) first = m; return true; }
+    }
+    return false;
+  }
+  const won = dfs(count, key, 0);
+  return won ? {status:'win', move:first} : {status: timeout ? 'unknown' : 'lost'};
+}
+
+function hint(){
+  if (Snd.st.sfx) Snd.resume();
+  if (finished){ Snd.sfx.invalid(); setMsg('Não há mais saltos. Desfaça jogadas ou reinicie.', 'err'); return; }
+  clearHint(); deselect(true);
+  const res = solve(350);
+  let m;
+  if (res.status === 'win'){
+    const a = res.move; m = {fr:a[0],fc:a[1],tr:a[4],tc:a[5]};
+    setMsg(`Dica: ${cellName(m.fr,m.fc)} → ${cellName(m.tr,m.tc)}. Daqui existe um caminho até sobrar 1 pendrive.`, 'ok');
+  } else if (res.status === 'lost'){
+    Snd.sfx.invalid();
+    setMsg('Sem solução: nenhuma sequência a partir daqui deixa só 1 pendrive. Use "Desfazer" para voltar atrás.', 'err');
+    return;
+  } else {
+    const list = allMoves(); const a = list[Math.floor(Math.random()*list.length)];
+    m = {fr:a.fr,fc:a.fc,tr:a.tr,tc:a.tc};
+    setMsg(`Sugestão (sem garantia): ${cellName(m.fr,m.fc)} → ${cellName(m.tr,m.tc)}. A posição é complexa demais para eu provar o resultado.`);
+  }
+  hintsUsed++;
+  pegs[grid[m.fr][m.fc]].el.classList.add('hint-from');
+  portEl[m.tr][m.tc].classList.add('hint-to');
+  Snd.sfx.hint();
+  hintTimer = setTimeout(clearHint, 3500);
+}
+
+/* =====================================================================
+   Interface: estatísticas, histórico, fim de jogo
+   ===================================================================== */
+function setMsg(t, kind){ msgEl.textContent = t; msgEl.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+function refresh(){
+  const left = aliveCount();
+  $('#stLeft').textContent = left;
+  $('#stMoves').textContent = hist.length;
+  $('#stUndo').textContent = undoCount;
+  const best = store.get(bestKey(), '');
+  $('#stBest').textContent = best === '' ? '—' : best;
+  undoBtn.disabled = !hist.length; redoBtn.disabled = !redoStack.length;
+  renderLog();
+  clearTimeout(endTimer); endEl.classList.add('hidden');
+  finished = allMoves().length === 0;
+  if (finished) endTimer = setTimeout(showEnd, 700);
+}
+
+function renderLog(){
+  logEl.innerHTML = '';
+  const mk = (label, k, cls, title) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = label; b.title = title || '';
+    b.addEventListener('click', () => goTo(k));
+    li.appendChild(b); logEl.appendChild(li);
+  };
+  mk('00 · Início', 0, hist.length === 0 ? 'cur' : '', 'Voltar ao começo');
+  hist.concat(redoStack.slice().reverse()).forEach((m,i) => {
+    const k = i+1;
+    mk(`${String(k).padStart(2,'0')} · ${cellName(m.fr,m.fc)} → ${cellName(m.tr,m.tc)}`, k,
+       (k === hist.length ? 'cur' : k > hist.length ? 'future' : ''), `Ejetou ${cellName(m.or,m.oc)}`);
+  });
+  const cur = logEl.querySelector('.cur');
+  if (cur) logBox.scrollTop = cur.offsetTop - logBox.clientHeight/2;
+}
+
+function rankFor(left, center){
+  if (left === 1) return center ? 'Root supremo — o último pendrive ficou no centro!' : 'Sysadmin — sobrou um só!';
+  if (left === 2) return 'Dev sênior — quase perfeito.';
+  if (left <= 4)  return 'Dev pleno — bom trabalho.';
+  if (left <= 7)  return 'Estagiário — dá pra melhorar.';
+  return 'Hora de formatar o HD e tentar de novo.';
+}
+
+function showEnd(){
+  if (!finished) return;
+  const alive = pegs.filter(p => p.alive), left = alive.length;
+  const center = left === 1 && alive[0].r === 3 && alive[0].c === 3;
+  const prev = store.get(bestKey(), '');
+  let isBest = false;
+  if (prev === '' || left < Number(prev)){ store.set(bestKey(), String(left)); isBest = true; }
+  $('#stBest').textContent = store.get(bestKey(), '—');
+  $('#endTitle').innerHTML = left === 1 ? 'Hub <em style="color:var(--acc);font-style:normal">limpo!</em>' : 'Sem mais saltos';
+  $('#endLeft').textContent = left;
+  $('#endText').innerHTML =
+    `<span class="rank">${rankFor(left, center)}</span>${isBest ? '<span class="newbest">NOVO RECORDE</span>' : ''}<br>` +
+    `pendrive(s) restante(s) · ${hist.length} jogadas · ${undoCount} desfeita(s) · ${hintsUsed} dica(s)`;
+  endEl.classList.remove('hidden');
+  (left === 1 ? Snd.sfx.win : Snd.sfx.lose)();
+  $('#endAgain').focus();
+}
+
+function restart(){ init(); Snd.sfx.tick(); }
+
+/* =====================================================================
+   Eventos
+   ===================================================================== */
+undoBtn.addEventListener('click', undo);
+redoBtn.addEventListener('click', redo);
+hintBtn.addEventListener('click', hint);
+resetBtn.addEventListener('click', () => {
+  if (Snd.st.sfx) Snd.resume();
+  if (hist.length && !finished && !resetArm){
+    resetArm = true; resetBtn.textContent = 'Confirmar?'; resetBtn.classList.add('warn');
+    setTimeout(() => { resetArm = false; resetBtn.textContent = '⟲ Reiniciar'; resetBtn.classList.remove('warn'); }, 2500);
+    return;
+  }
+  restart();
+});
+boardSel.value = boardKey;
+boardSel.addEventListener('change', () => { boardKey = boardSel.value; store.set('restaum.board', boardKey); restart(); });
+
+function syncToggles(){
+  sfxBtn.setAttribute('aria-pressed', Snd.st.sfx); sfxBtn.textContent = Snd.st.sfx ? '🔊 Sons' : '🔇 Sons';
+  musBtn.setAttribute('aria-pressed', Snd.st.mus); musBtn.textContent = Snd.st.mus ? '🎵 Música' : '🎵 Música (off)';
+}
+sfxBtn.addEventListener('click', () => { Snd.init(); Snd.resume(); Snd.setSfx(!Snd.st.sfx); syncToggles(); Snd.sfx.tick(); });
+musBtn.addEventListener('click', () => { Snd.init(); Snd.resume(); Snd.setMus(!Snd.st.mus); syncToggles(); });
+syncToggles();
+
+$('#endAgain').addEventListener('click', restart);
+$('#endClose').addEventListener('click', () => endEl.classList.add('hidden'));
+$('#endUndo').addEventListener('click', undo);
+
+$('#startBtn').addEventListener('click', () => {
+  introEl.classList.add('hidden');
+  if (Snd.init()){ Snd.resume(); Snd.startMusic(); Snd.sfx.tick(); }
+});
+
+document.addEventListener('keydown', e => {
+  if (!introEl.classList.contains('hidden')) return;
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'z') undo();
+  else if (k === 'y') redo();
+  else if (k === 'h') hint();
+  else if (k === 'r') resetBtn.click();
+  else if (k === 'm') musBtn.click();
+  else if (k === 's') sfxBtn.click();
+  else if (k === 'escape'){ deselect(); endEl.classList.add('hidden'); }
+});
+
+init();
+
+/* gancho para testes automatizados */
+window.__restaUm = { get grid(){ return grid; }, get hist(){ return hist; }, movesFor, allMoves, solve, undo, redo, goTo, onPeg, onPort,
+                     get pegs(){ return pegs; }, aliveCount };
+})();
+</script>
+</body>
+</html>
